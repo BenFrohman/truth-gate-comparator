@@ -1,0 +1,19 @@
+# Example local source registry (generic reference facts only).
+# Each entry: source_name, url, date, claim.
+sources:
+  - source_name: NASA Moon Fact Sheet
+    url: https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html
+    date: 2024-01-15
+    claim: The average distance from the Earth to the Moon is 384400 km.
+  - source_name: BIPM SI Brochure
+    url: https://www.bipm.org/en/publications/si-brochure
+    date: 2019-05-20
+    claim: The speed of light in vacuum is 299792458 m/s.
+  - source_name: NIST Chemistry WebBook
+    url: https://webbook.nist.gov/chemistry/
+    date: 2023-06-01
+    claim: The boiling point of water at standard atmospheric pressure is 100 degrees Celsius.
+  - source_name: USGS Water Science School
+    url: https://www.usgs.gov/special-topics/water-science-school
+    date: 2019-11-13
+    claim: "About 71 percent of the Earth's surface is covered by water."

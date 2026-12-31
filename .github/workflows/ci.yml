@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    name: Python unit tests and sample smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Smoke test CLI on sample draft
+        run: python3 truth_gate_compare.py examples/sample_draft.md --registry examples/registry.json
+
+  lean-build-and-audit:
+    name: Lean 4.26.0 build, axiom audit, and sorry sweep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build Lean modules
+        working-directory: lean
+        run: lake build
+      - name: Run axiom audit and enforce standard axiom whitelist
+        working-directory: lean
+        run: |
+          lake env lean AxiomAudit.lean > /tmp/axiom_audit.log 2>&1
+          cat /tmp/axiom_audit.log
+          python3 - /tmp/axiom_audit.log <<'PY'
+          import re, sys
+          text = open(sys.argv[1], encoding="utf-8").read()
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          lines = [l for l in text.splitlines() if "depends on axioms" in l or "does not depend on any axioms" in l]
+          print(f"Audited declarations: {len(lines)}")
+          if len(lines) < 50:
+              print("ERROR: too few audited declarations:", len(lines))
+              sys.exit(1)
+          bad = []
+          for l in lines:
+              m = re.search(r"depends on axioms: \[(.*)\]", l)
+              if not m:
+                  continue
+              axs = [a.strip() for a in m.group(1).split(",") if a.strip()]
+              if any(a not in allowed for a in axs):
+                  bad.append(l)
+          if bad:
+              print("ERROR: nonstandard axioms found:")
+              print("\n".join(bad))
+              sys.exit(1)
+          if "TruthGate.Semantics.intended_correspondence" not in text:
+              print("ERROR: intended_correspondence not audited")
+              sys.exit(1)
+          print("PASS: all axioms within standard whitelist")
+          PY
+      - name: Reject sorry, admit, and native_decide
+        working-directory: lean
+        run: |
+          if grep -RInE --include='*.lean' '\b(sorry|admit|native_decide)\b' . --exclude-dir=.lake; then
+            exit 1
+          fi
+          echo "PASS: zero sorry, zero admit, zero native_decide"
+      - name: Kernel replay with leanchecker if bundled
+        working-directory: lean
+        run: |
+          CHECKER="$(dirname "$(lake env which lean)")/leanchecker"
+          if [ -x "$CHECKER" ]; then
+            for mod in TruthGateComparator Theorems Examples Semantics AxiomAudit; do
+              lake env "$CHECKER" "$mod"
+              echo "PASS: leanchecker $mod"
+            done
+          else
+            echo "INFO: leanchecker not bundled in v4.26.0 toolchain; kernel build verified by lake build"
+          fi

@@ -1,0 +1,53 @@
+'TruthGate.bestAux_mem' depends on axioms: [propext]
+'TruthGate.bestAux_none' depends on axioms: [propext]
+'TruthGate.bestMatch_mem' depends on axioms: [propext]
+'TruthGate.bestMatch_none_iff' depends on axioms: [propext]
+'TruthGate.labelAgainst_sourced_iff' depends on axioms: [propext]
+'TruthGate.labelAgainst_contradicted_iff' depends on axioms: [propext]
+'TruthGate.labelAgainst_ne_unsourced' depends on axioms: [propext]
+'TruthGate.label_sourced_sound' depends on axioms: [propext]
+'TruthGate.label_contradicted_sound' depends on axioms: [propext]
+'TruthGate.label_unsourced_sound' depends on axioms: [propext]
+'TruthGate.label_unsourced_complete' depends on axioms: [propext]
+'TruthGate.label_unsourced_iff' depends on axioms: [propext]
+'TruthGate.label_sourced_of_best' depends on axioms: [propext]
+'TruthGate.label_contradicted_of_best' depends on axioms: [propext]
+'TruthGate.label_sourced_iff' depends on axioms: [propext]
+'TruthGate.label_contradicted_iff' depends on axioms: [propext]
+'TruthGate.label_trichotomy' depends on axioms: [propext]
+'TruthGate.labels_distinct' does not depend on any axioms
+'TruthGate.label_is_one_of_three' depends on axioms: [propext]
+'TruthGate.label_deterministic' does not depend on any axioms
+'TruthGate.label_exclusive' does not depend on any axioms
+'TruthGate.empty_registry_unsourced' does not depend on any axioms
+'TruthGate.extractAux_subset' depends on axioms: [propext]
+'TruthGate.extract_claims_from_lines' depends on axioms: [propext]
+'TruthGate.annotateAux_strip' depends on axioms: [propext]
+'TruthGate.annotate_preserves_original' depends on axioms: [propext]
+'TruthGate.annotate_length' depends on axioms: [propext]
+'TruthGate.Examples.sample_extraction_count' does not depend on any axioms
+'TruthGate.Examples.sample_labels' does not depend on any axioms
+'TruthGate.Examples.sample_sourced_count' does not depend on any axioms
+'TruthGate.Examples.sample_unsourced_count' does not depend on any axioms
+'TruthGate.Examples.sample_contradicted_count' does not depend on any axioms
+'TruthGate.Examples.sample_fence_skipped' does not depend on any axioms
+'TruthGate.Examples.sample_best_sources' does not depend on any axioms
+'TruthGate.Examples.sample_empty_registry' does not depend on any axioms
+'TruthGate.Examples.sample_annotation_preserves' depends on axioms: [propext]
+'TruthGate.Examples.sample_annotation_length' depends on axioms: [propext]
+'TruthGate.Examples.sample_annotation_markers' depends on axioms: [propext]
+'TruthGate.Semantics.subjectMatch_eq' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.betterOverlap_eq' does not depend on any axioms
+'TruthGate.Semantics.describedEntry_eq_foldl' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.describedEntry_eq' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.figureAgrees_iff' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.samePolarity_iff' depends on axioms: [propext]
+'TruthGate.Semantics.describedEntry_match' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.describedLabel_sourced_iff' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.describedLabel_contradicted_iff' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.describedEntry_none_iff' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.describedLabel_unsourced_iff' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.label_eq_describedLabel' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.formal_to_paper' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.paper_to_formal' depends on axioms: [propext, Quot.sound]
+'TruthGate.Semantics.intended_correspondence' depends on axioms: [propext, Quot.sound]

@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software or its accompanying documentation, please cite it as below. Source code is licensed under Apache-2.0; deposit metadata and documentation are licensed under CC BY 4.0."
+type: software
+title: "Local Truth Gate Comparator: Offline Claim-to-Registry Reading Aid and Simplified Lean 4 Model"
+version: 1.0.1
+date-released: "2026-12-30"
+license: Apache-2.0
+repository-code: "https://github.com/BenFrohman/truth-gate-comparator"
+url: "https://doi.org/10.5281/zenodo.25818278"
+doi: "10.5281/zenodo.25818278"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25729690"
+    description: "Zenodo concept DOI (all versions)"
+  - type: doi
+    value: "10.5281/zenodo.25729691"
+    description: "Zenodo v1.0.0 DOI"
+authors:
+  - family-names: Frohman
+    given-names: Benjamin Stanley
+    orcid: "https://orcid.org/0009-0006-7068-3718"
+keywords:
+  - Truth Gate
+  - claim verification
+  - reading aid
+  - offline tool
+  - Python
+  - Lean 4
+  - formal model
