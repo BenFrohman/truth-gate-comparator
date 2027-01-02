@@ -1,5 +1,7 @@
 # Local Truth Gate Comparator
 
+[![Zenodo Concept DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25729690.svg)](https://doi.org/10.5281/zenodo.25729690) [![Paper DOI](https://img.shields.io/badge/Paper%20DOI-pending%20Depositor%20v2-lightgrey)](paper/truth-gate-comparator-paper.pdf)
+
 A standalone, console-first Python 3 script that checks a draft against a **local** source registry and shows, side by side, which claims are backed by that registry, which are not, and which are in tension with it.
 
 It runs offline. It makes no network calls, has no GitHub dependency, and uses only the Python standard library. YAML registries are read with PyYAML when it is installed, and otherwise with a built-in minimal YAML parser, so YAML never requires a download.
@@ -82,3 +84,11 @@ lake env lean AxiomAudit.lean
 ## License
 
 Apache-2.0. See `LICENSE` and `NOTICE`.
+
+## Paper and Certificate
+
+- **Full Paper (LaTeX + Lean 4):** [`paper/truth-gate-comparator-paper.pdf`](paper/truth-gate-comparator-paper.pdf)
+- **Pure Lean 4 Source & CI Certificate:** [`paper/truth-gate-comparator-lean-certificate.pdf`](paper/truth-gate-comparator-lean-certificate.pdf)
+- **Signed Manifest:** [`paper/SHA256SUMS`](paper/SHA256SUMS) and [`paper/SHA256SUMS.sig`](paper/SHA256SUMS.sig) (see [`paper/VERIFY_SIGNATURE.md`](paper/VERIFY_SIGNATURE.md))
+- **Zenodo Concept DOI:** [10.5281/zenodo.25729690](https://doi.org/10.5281/zenodo.25729690) (new paper version pending Zenodo Depositor publication).
+- **License:** Paper licensed under CC BY 4.0 (© 2027 Benjamin Stanley Frohman); code licensed under Apache-2.0. Grok AI helped with scaffolding, not as a co-author.
