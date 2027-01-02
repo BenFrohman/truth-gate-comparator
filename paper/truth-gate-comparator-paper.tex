@@ -74,7 +74,8 @@ Intended Correspondence in Lean~4}
 \author{Benjamin Stanley Frohman\\
 Independent Researcher, Texas, United States\\
 ORCID: \href{https://orcid.org/0009-0006-7068-3718}{0009-0006-7068-3718}}
-\date{January 1, 2027}
+\date{Version of 1 January 2027\\[2pt]
+DOI (this version): \href{https://doi.org/10.5281/zenodo.25887965}{10.5281/zenodo.25887965}}
 
 \begin{document}
 \maketitle
@@ -82,6 +83,13 @@ ORCID: \href{https://orcid.org/0009-0006-7068-3718}{0009-0006-7068-3718}}
 \begin{abstract}
 We present a self-contained, dependency-free Lean~4 formalization of the claim-classification, extraction, and annotation model underlying the offline \texttt{truth-gate-comparator} tool (\texttt{BenFrohman/truth-gate-comparator}, commit \texttt{dc8e374c1731}). Given a draft claim $c$ and a finite local source registry $R$, the comparator assigns a deterministic label in $\Lab = \{\Sourced, \Contradicted, \Unsourced\}$ by selecting the registry entry $e \in R$ with maximal Jaccard subject overlap above a two-condition threshold (breaking ties by earliest occurrence) and comparing numeric figures and Boolean polarity. Across 53 machine-checked theorems in Lean~4.26.0 (with zero external Mathlib dependencies, zero \texttt{sorry}, and only standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}), we prove: (i) existence and membership characterization of the best matching entry (\texttt{bestMatch\_mem}, \texttt{bestMatch\_none\_iff}); (ii) exact biconditional characterizations and soundness/completeness of all three labels (\texttt{label\_sourced\_iff}, \texttt{label\_contradicted\_iff}, \texttt{label\_unsourced\_iff}); (iii) exhaustiveness, mutual exclusivity, and determinism of labeling (\texttt{label\_trichotomy}, \texttt{label\_exclusive}, \texttt{label\_deterministic}, \texttt{empty\_registry\_unsourced}); (iv) subset soundness of fenced-code-aware claim extraction (\texttt{extract\_claims\_from\_lines}); (v) non-destructive preservation of original draft text under annotation (\texttt{annotate\_preserves\_original}, \texttt{annotate\_length}); and (vi) a non-vacuous Truth Gate semantics lock \texttt{intended\_correspondence : formal\_claim <-> paper\_claim} proved by independent bidirectional transport (\texttt{formal\_to\_paper}, \texttt{paper\_to\_formal}) rather than \texttt{Iff.rfl}. We explicitly delineate the boundary between the formalized Lean model and the companion offline Python CLI \texttt{truth\_gate\_compare.py}.
 \end{abstract}
+
+
+\begin{center}
+\fbox{\begin{minipage}{0.92\textwidth}
+\textbf{How to cite this version.} B.~S.~Frohman, \emph{Formal Verification of a Local Truth-Gate Claim Comparator: Soundness, Trichotomy, Non-Destructive Annotation, and Intended Correspondence in Lean~4}, Zenodo, version of 1 January 2027. DOI (this version): \href{https://doi.org/10.5281/zenodo.25887965}{10.5281/zenodo.25887965}. Concept DOI: \href{https://doi.org/10.5281/zenodo.25729690}{10.5281/zenodo.25729690}.
+\end{minipage}}
+\end{center}
 
 \tableofcontents
 
