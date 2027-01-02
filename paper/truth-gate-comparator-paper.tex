@@ -1,0 +1,339 @@
+
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{fontspec}
+\setmonofont[Scale=0.84]{DejaVu Sans Mono}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\emergencystretch=4em
+\sloppy
+
+\hypersetup{
+  pdftitle={Formal Verification of a Local Truth-Gate Claim Comparator: Soundness, Trichotomy, Non-Destructive Annotation, and Intended Correspondence in Lean 4},
+  pdfauthor={Benjamin Stanley Frohman},
+  pdfsubject={Lean 4 formalization of local claim-versus-registry comparison semantics (BenFrohman/truth-gate-comparator, commit dc8e374c1731)},
+  pdfkeywords={Truth Gate, formal verification, Lean 4, claim verification, semantics lock, trichotomy, non-destructive annotation}
+}
+
+\definecolor{codebg}{RGB}{248,249,250}
+\definecolor{codeframe}{RGB}{210,215,220}
+\definecolor{kwcolor}{RGB}{0,70,150}
+\definecolor{cmtcolor}{RGB}{90,110,95}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={theorem,lemma,def,structure,inductive,where,by,have,intro,exact,fun,forall,exists,open,namespace,end,Prop,Type,Bool,Option,List,Nat,let,in,if,then,else,match,with,import,instance,unfold,cases,rintro,refine,rcases,rw,simp},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[n]{/-}{-/},
+  morestring=[b]"
+}
+
+\lstdefinestyle{lean}{
+  language=Lean4,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries\color{kwcolor},
+  commentstyle=\itshape\color{cmtcolor},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=8pt,
+  belowskip=8pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Lab}{\mathcal{L}}
+\newcommand{\Sourced}{\mathrm{sourced}}
+\newcommand{\Contradicted}{\mathrm{contradicted}}
+\newcommand{\Unsourced}{\mathrm{unsourced}}
+
+\title{Formal Verification of a Local Truth-Gate Claim Comparator:\\
+Soundness, Trichotomy, Non-Destructive Annotation, and\\
+Intended Correspondence in Lean~4}
+\author{Benjamin Stanley Frohman\\
+Independent Researcher, Texas, United States\\
+ORCID: \href{https://orcid.org/0009-0006-7068-3718}{0009-0006-7068-3718}}
+\date{January 1, 2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained, dependency-free Lean~4 formalization of the claim-classification, extraction, and annotation model underlying the offline \texttt{truth-gate-comparator} tool (\texttt{BenFrohman/truth-gate-comparator}, commit \texttt{dc8e374c1731}). Given a draft claim $c$ and a finite local source registry $R$, the comparator assigns a deterministic label in $\Lab = \{\Sourced, \Contradicted, \Unsourced\}$ by selecting the registry entry $e \in R$ with maximal Jaccard subject overlap above a two-condition threshold (breaking ties by earliest occurrence) and comparing numeric figures and Boolean polarity. Across 53 machine-checked theorems in Lean~4.26.0 (with zero external Mathlib dependencies, zero \texttt{sorry}, and only standard axioms \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}), we prove: (i) existence and membership characterization of the best matching entry (\texttt{bestMatch\_mem}, \texttt{bestMatch\_none\_iff}); (ii) exact biconditional characterizations and soundness/completeness of all three labels (\texttt{label\_sourced\_iff}, \texttt{label\_contradicted\_iff}, \texttt{label\_unsourced\_iff}); (iii) exhaustiveness, mutual exclusivity, and determinism of labeling (\texttt{label\_trichotomy}, \texttt{label\_exclusive}, \texttt{label\_deterministic}, \texttt{empty\_registry\_unsourced}); (iv) subset soundness of fenced-code-aware claim extraction (\texttt{extract\_claims\_from\_lines}); (v) non-destructive preservation of original draft text under annotation (\texttt{annotate\_preserves\_original}, \texttt{annotate\_length}); and (vi) a non-vacuous Truth Gate semantics lock \texttt{intended\_correspondence : formal\_claim <-> paper\_claim} proved by independent bidirectional transport (\texttt{formal\_to\_paper}, \texttt{paper\_to\_formal}) rather than \texttt{Iff.rfl}. We explicitly delineate the boundary between the formalized Lean model and the companion offline Python CLI \texttt{truth\_gate\_compare.py}.
+\end{abstract}
+
+\tableofcontents
+
+\section{Introduction and Motivation}
+\label{sec:intro}
+
+Technical manuscripts, audit logs, and automated research reports routinely mix claims backed by verified primary records with unverified assertions or inadvertent numeric/polarity contradictions (for example, reporting \textquotedblleft 90 theorems\textquotedblright\ when the registry records \textquotedblleft 100\textquotedblright, or asserting an affirmative claim where the registry records a negation). In the Truth Gate verification architecture~\cite{frohman2026truthgate,frohman2026bsd_audit}, every public claim must trace to a verifiable source before publication, without relying on opaque cloud services or network calls.
+
+The repository \texttt{BenFrohman/truth-gate-comparator} provides an offline, zero-dependency Python~3 command-line comparator (\texttt{truth\_gate\_compare.py}) together with a hand-written Lean~4 formal model (\texttt{lean/}) that proves the core mathematical invariants of the comparison semantics. Rather than merely asserting in documentation that the three-way classification is exhaustive, mutually exclusive, and non-destructive, we formalize the discrete decision algebra in pure Lean~4.26.0 and lock its correspondence to the README specification via a non-vacuous \texttt{Semantics.lean} equivalence.
+
+\paragraph{Honest scope boundary.}
+As documented prominently in \texttt{lean/Semantics.lean}, the Lean development is a \emph{simplified, hand-written mirror} of \texttt{truth\_gate\_compare.py}. It is not a verified extraction of the Python interpreter or of the Python source text. All theorems prove properties of the Lean functions \texttt{TruthGate.label}, \texttt{TruthGate.extractClaims}, and \texttt{TruthGate.annotate}, while 11 Python unit tests verify the CLI implementation's tokenization, YAML/JSON parsing, stdin handling, and offline execution.
+
+\section{Preliminaries and Formal Data Model}
+\label{sec:prelim}
+
+Let $\Sigma$ denote a finite alphabet of normalized subject tokens (modeled in Lean as \texttt{String}). For any list of tokens $L$, let $\mathrm{dedup}(L)$ denote its duplicate-free list (\texttt{List.eraseDups}) and $|L|$ its length.
+
+\begin{definition}[Claims, Registry Entries, and Labels]
+\begin{enumerate}
+  \item A \emph{claim} is a record $c = (T_c, f_c, \neg_c)$ consisting of a token list $T_c : \mathrm{List}\,\Sigma$, an optional natural-number figure $f_c : \mathrm{Option}\,\N$, and a Boolean negation flag $\neg_c : \mathrm{Bool}$.
+  \item A \emph{registry entry} is a record $e = (s_e, T_e, f_e, \neg_e)$ carrying a source identifier $s_e$, subject token list $T_e$, optional figure $f_e : \mathrm{Option}\,\N$, and polarity flag $\neg_e : \mathrm{Bool}$. A \emph{registry} is a finite list $R : \mathrm{List}\,\mathrm{Entry}$.
+  \item The \emph{label set} is the three-element inductive type $\Lab = \{\Sourced, \Contradicted, \Unsourced\}$.
+\end{enumerate}
+\end{definition}
+
+For a claim $c$ and registry entry $e$, let $A = \mathrm{dedup}(T_c)$ and $B = \mathrm{dedup}(T_e)$, with intersection cardinality $s(c,e) = |\{t \in A : t \in B\}|$ and union cardinality $u(c,e) = |\mathrm{dedup}(A \mathbin{+\!+} B)|$.
+
+\begin{definition}[Subject Overlap Threshold and Strict Ordering]
+\label{def:overlap}
+An entry $e$ \emph{subject-matches} a claim $c$, written $\mathrm{match}(c,e)$, iff:
+\[
+  s(c,e) \neq 0 \;\land\; \big(2 \le s(c,e) \;\lor\; \min(|A|, |B|) = 1\big) \;\land\; \big(|A| \le 2\,s(c,e) \;\lor\; |B| \le 2\,s(c,e)\big).
+\]
+Entry $e$ has \emph{strictly better subject overlap} with $c$ than entry $f$, written $e \succ_c f$, iff either their Jaccard ratios satisfy $\frac{s(c,e)}{u(c,e)} > \frac{s(c,f)}{u(c,f)}$ (tested exactly by integer cross-multiplication $s(c,f)\,u(c,e) < s(c,e)\,u(c,f)$ without floating-point rounding), or their Jaccard ratios are equal and $s(c,e) > s(c,f)$.
+\end{definition}
+
+In Lean~4 (\texttt{lean/Semantics.lean}), the independent specification predicates mirror Definition~\ref{def:overlap} verbatim:
+\begin{lstlisting}[style=lean]
+def subjectMatch (c : Claim) (e : Entry) : Bool :=
+  let shared := (c.tokens.eraseDups.filter (fun t => e.tokens.eraseDups.contains t)).length
+  let claimSize := c.tokens.eraseDups.length
+  let entrySize := e.tokens.eraseDups.length
+  decide (shared != 0 /\ (2 <= shared \/ min claimSize entrySize = 1) /\
+    (claimSize <= 2 * shared \/ entrySize <= 2 * shared))
+
+def figureAgrees (c : Claim) (e : Entry) : Prop :=
+  match c.figure, e.figure with
+  | some a, some b => a = b
+  | none, some _ => False
+  | some _, none => True
+  | none, none => True
+
+def samePolarity (c : Claim) (e : Entry) : Prop := c.negated = e.negated
+\end{lstlisting}
+
+\section{Best-Match Selection and Classification Theorems}
+\label{sec:classification}
+
+Given a claim $c$ and registry $R$, the selection function $\mathrm{bestMatch}(c, R) : \mathrm{Option}\,\mathrm{Entry}$ folds left across $R$ via an auxiliary accumulator $\mathrm{bestAux}(c, R, \mathrm{acc})$, updating $\mathrm{acc}$ to $e$ whenever $\mathrm{match}(c,e)$ holds and either $\mathrm{acc} = \mathrm{none}$ or $e \succ_c \mathrm{acc}$. Because strict inequality $e \succ_c \mathrm{acc}$ is required to displace an incumbent, earlier entries in $R$ deterministically win ties.
+
+\begin{theorem}[Best-Match Membership and Absence, \texttt{bestMatch\_mem} and \texttt{bestMatch\_none\_iff}]
+\label{thm:bestmatch}
+For every claim $c$ and registry $R$:
+\begin{enumerate}
+  \item If $\mathrm{bestMatch}(c, R) = \mathrm{some}\,e$, then $e \in R$ and $\mathrm{match}(c,e) = \mathrm{true}$.
+  \item $\mathrm{bestMatch}(c, R) = \mathrm{none}$ if and only if $\forall e \in R,\; \mathrm{match}(c,e) = \mathrm{false}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Both parts follow by structural induction on the list $R$ applied to the generalized invariant $\mathrm{bestAux}(c, R, \mathrm{acc})$:
+\begin{enumerate}
+  \item (\texttt{bestAux\_mem}) If $\mathrm{acc} = \mathrm{some}\,b$ implies $b \in R_0$ and $\mathrm{match}(c,b)$, then each step either preserves $\mathrm{acc}$ or replaces it with the head element $h \in R$ only when $\mathrm{match}(c,h) = \mathrm{true}$. Setting $\mathrm{acc} = \mathrm{none}$ yields (1).
+  \item (\texttt{bestAux\_none}) Starting from $\mathrm{acc} = \mathrm{none}$, $\mathrm{bestAux}(c, R, \mathrm{none})$ remains $\mathrm{none}$ iff at every element $h \in R$ the guard $\mathrm{match}(c,h)$ is false; as soon as any element satisfies $\mathrm{match}(c,h) = \mathrm{true}$, the accumulator transitions to $\mathrm{some}\,(\cdot)$ and never returns to $\mathrm{none}$.
+\end{enumerate}
+\end{proof}
+
+Once a best matching entry $e$ is selected, the pairwise comparator $\mathrm{labelAgainst}(c,e)$ returns $\Sourced$ when $\mathrm{figureAgrees}(c,e) \land \mathrm{samePolarity}(c,e)$ holds, and $\Contradicted$ otherwise. If $\mathrm{bestMatch}(c,R) = \mathrm{none}$, the overall comparator $\mathrm{label}(c,R)$ returns $\Unsourced$.
+
+\begin{theorem}[Exact Biconditional Characterization of All Three Labels]
+\label{thm:label-iff}
+For every claim $c$ and registry $R$:
+\begin{enumerate}
+  \item (\texttt{label\_sourced\_iff}) $\mathrm{label}(c,R) = \Sourced \iff \exists e,\; \mathrm{bestMatch}(c,R) = \mathrm{some}\,e \land \mathrm{figureAgrees}(c,e) \land \mathrm{samePolarity}(c,e)$.
+  \item (\texttt{label\_contradicted\_iff}) $\mathrm{label}(c,R) = \Contradicted \iff \exists e,\; \mathrm{bestMatch}(c,R) = \mathrm{some}\,e \land (\neg\mathrm{figureAgrees}(c,e) \lor \neg\mathrm{samePolarity}(c,e))$.
+  \item (\texttt{label\_unsourced\_iff}) $\mathrm{label}(c,R) = \Unsourced \iff \forall e \in R,\; \mathrm{match}(c,e) = \mathrm{false}$.
+\end{enumerate}
+In particular, (\texttt{empty\_registry\_unsourced}) $\mathrm{label}(c, []) = \Unsourced$.
+\end{theorem}
+
+\begin{proof}
+Perform case analysis on $\mathrm{bestMatch}(c, R)$. If $\mathrm{bestMatch}(c, R) = \mathrm{none}$, then $\mathrm{label}(c, R) = \Unsourced$ by definition, while Theorem~\ref{thm:bestmatch}(2) equates $\mathrm{bestMatch}(c,R) = \mathrm{none}$ to $\forall e \in R, \mathrm{match}(c,e) = \mathrm{false}$, proving (3). If $\mathrm{bestMatch}(c, R) = \mathrm{some}\,e$, then $\mathrm{label}(c,R) = \mathrm{labelAgainst}(c,e)$, which can never equal $\Unsourced$ (\texttt{labelAgainst\_ne\_unsourced}), and equals $\Sourced$ iff both figure and polarity checks succeed (\texttt{labelAgainst\_sourced\_iff}), and $\Contradicted$ iff at least one fails (\texttt{labelAgainst\_contradicted\_iff}), proving (1) and (2).
+\end{proof}
+
+\begin{corollary}[Trichotomy, Exclusivity, and Determinism]
+\label{cor:trichotomy}
+For every claim $c$ and registry $R$:
+\begin{enumerate}
+  \item (\texttt{label\_trichotomy}, \texttt{label\_is\_one\_of\_three}) Exactly one of $\mathrm{label}(c,R) = \Sourced$, $\mathrm{label}(c,R) = \Contradicted$, or $\mathrm{label}(c,R) = \Unsourced$ holds.
+  \item (\texttt{label\_exclusive}, \texttt{labels\_distinct}) The three constructors of $\Lab$ are pairwise distinct, so no claim can simultaneously receive two labels.
+  \item (\texttt{label\_deterministic}) $\mathrm{label}$ is a pure total function: equal inputs $(c_1, R_1) = (c_2, R_2)$ yield identical outputs $\mathrm{label}(c_1, R_1) = \mathrm{label}(c_2, R_2)$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+Immediate from the inductive type definition of $\Lab$ (disjointness of constructors) and total functional evaluation of \texttt{label}.
+\end{proof}
+
+\section{Claim Extraction and Non-Destructive Annotation}
+\label{sec:extract-annotate}
+
+A draft is modeled as a finite list of lines $D = [\ell_1, \dots, \ell_m]$, where each line carries flags indicating whether it is a Markdown code-fence delimiter (\texttt{isFence}), a heading (\texttt{isHeading}), blank, or contains a numeric figure (\texttt{hasNumber}). The extractor $\mathrm{extractClaims}(D)$ threads a Boolean \texttt{inFence} state through $D$, toggling state on fence lines and skipping headings, blanks, and all lines inside fenced code blocks.
+
+\begin{theorem}[Extraction Subset Soundness, \texttt{extract\_claims\_from\_lines}]
+\label{thm:extract}
+Every claim emitted by $\mathrm{extractClaims}(D)$ originates from an input line $\ell \in D$ that is neither a fence delimiter nor a heading.
+\end{theorem}
+
+\begin{proof}
+By structural induction on the list $D$ generalized over the Boolean state \texttt{inFence} (\texttt{extractAux\_subset}): at each head element $\ell$, the recursive call either skips $\ell$ (when inside a fence, on a fence toggle, on a heading, or when no claim is present) or prepends a claim constructed directly from $\ell$. By the inductive hypothesis, every emitted claim traces to an element of $D$.
+\end{proof}
+
+\begin{theorem}[Non-Destructive Annotation, \texttt{annotate\_preserves\_original} and \texttt{annotate\_length}]
+\label{thm:annotate}
+Let $\mathrm{annotate}(D, R)$ produce a list of annotated pairs $(\ell_i, m_i)$ attaching an optional review marker $m_i$ to each line $\ell_i \in D$. Then:
+\[
+  \mathrm{map}\,\mathrm{Prod.fst}\,(\mathrm{annotate}(D, R)) = D \qquad \text{and} \qquad |\mathrm{annotate}(D, R)| = |D|.
+\]
+\end{theorem}
+
+\begin{proof}
+By structural induction on $D$ generalized over the fence state (\texttt{annotateAux\_strip}): at every step, $\mathrm{annotateAux}$ emits $(\ell, m)$ for the head line $\ell$ and recurses on the tail, so projecting the first component reproduces $\ell :: D_{\mathrm{tail}} = D$ identically and preserves list length.
+\end{proof}
+
+\section{Truth Gate Semantics Lock (\texttt{Semantics.lean})}
+\label{sec:semantics}
+
+To prevent the vacuity trap (where \texttt{paper\_claim} aliases \texttt{formal\_claim} and \texttt{intended\_correspondence} collapses to \texttt{Iff.rfl}), \texttt{lean/Semantics.lean} defines an independent transcription \texttt{paper\_claim} directly from the quoted README section \textquotedblleft The three labels\textquotedblright\ (SHA-256 \texttt{84ac867d8117f016...}) using standalone predicates \texttt{subjectMatch}, \texttt{betterOverlap}, \texttt{figureAgrees}, \texttt{samePolarity}, and \texttt{describedLabel} without referencing \texttt{label}, \texttt{bestMatch}, or \texttt{formal\_claim}.
+
+\begin{theorem}[Non-Vacuous Intended Correspondence, \texttt{TruthGate.Semantics.intended\_correspondence}]
+\label{thm:semantics}
+\[
+  \texttt{formal\_claim} \iff \texttt{paper\_claim}.
+\]
+\end{theorem}
+
+\begin{proof}
+Proved by explicit bidirectional transport \texttt{⟨formal\_to\_paper, paper\_to\_formal⟩} in \texttt{lean/Semantics.lean}. First, \texttt{subjectMatch\_eq} establishes pointwise equality between the Boolean overlap predicate in \texttt{TruthGateComparator.lean} and the independent \texttt{subjectMatch} predicate; next, \texttt{describedEntry\_eq} and \texttt{label\_eq\_describedLabel} prove that the independently specified best-entry selector and labeler agree extensionally with \texttt{bestMatch} and \texttt{label}; finally, \texttt{figureAgrees\_iff} and \texttt{samePolarity\_iff} bridge the propositional and Boolean comparison layers in both directions.
+\end{proof}
+
+In Lean~4 (\texttt{lean/Semantics.lean}), the lock theorem reads verbatim:
+\begin{lstlisting}[style=lean]
+theorem intended_correspondence : formal_claim <-> paper_claim :=
+  <formal_to_paper, paper_to_formal>
+\end{lstlisting}
+
+\section{Worked Examples}
+\label{sec:examples}
+
+The file \texttt{lean/Examples.lean} encodes a concrete multi-line draft (including a Markdown heading, a fenced code block containing a decoy number, a sourced claim, a contradicted claim with conflicting figure, and an unsourced claim) against a local sample registry, and machine-checks 11 executable theorems via kernel reduction:
+\begin{example}[Machine-Checked Sample Audit in \texttt{lean/Examples.lean}]
+\begin{itemize}
+  \item \texttt{sample\_fence\_skipped}: the numeric line inside the Markdown code fence is ignored by \texttt{extractClaims}.
+  \item \texttt{sample\_extraction\_count}, \texttt{sample\_sourced\_count}, \texttt{sample\_contradicted\_count}, \texttt{sample\_unsourced\_count}: exact partition of extracted claims into the three label buckets.
+  \item \texttt{sample\_empty\_registry}: against the empty registry $[]$, every extracted claim receives label $\Unsourced$.
+  \item \texttt{sample\_annotation\_preserves} and \texttt{sample\_annotation\_length}: stripping markers from the annotated sample draft recovers the exact original lines and line count.
+\end{itemize}
+\end{example}
+
+\section{Formalization Architecture and Declaration Mapping}
+\label{sec:mapping}
+
+Table~\ref{tab:tgc-map} maps every result in this paper to its Lean~4 declaration at commit \texttt{dc8e374c1731}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Paper Result & Lean Module & Exact Declaration \\
+\midrule
+Theorem~\ref{thm:bestmatch}(1) & \texttt{lean/Theorems.lean} & \texttt{TruthGate.bestMatch\_mem} \\
+Theorem~\ref{thm:bestmatch}(2) & \texttt{lean/Theorems.lean} & \texttt{TruthGate.bestMatch\_none\_iff} \\
+Theorem~\ref{thm:label-iff}(1) & \texttt{lean/Theorems.lean} & \texttt{TruthGate.label\_sourced\_iff} \\
+Theorem~\ref{thm:label-iff}(2) & \texttt{lean/Theorems.lean} & \texttt{TruthGate.label\_contradicted\_iff} \\
+Theorem~\ref{thm:label-iff}(3) & \texttt{lean/Theorems.lean} & \texttt{TruthGate.label\_unsourced\_iff} \\
+Corollary~\ref{cor:trichotomy} & \texttt{lean/Theorems.lean} & \texttt{TruthGate.label\_trichotomy}, \texttt{label\_exclusive} \\
+Theorem~\ref{thm:extract} & \texttt{lean/Theorems.lean} & \texttt{TruthGate.extract\_claims\_from\_lines} \\
+Theorem~\ref{thm:annotate} & \texttt{lean/Theorems.lean} & \texttt{TruthGate.annotate\_preserves\_original} \\
+Theorem~\ref{thm:semantics} & \texttt{lean/Semantics.lean} & \texttt{TruthGate.Semantics.intended\_correspondence} \\
+Worked Examples & \texttt{lean/Examples.lean} & \texttt{sample\_labels}, \texttt{sample\_fence\_skipped}, etc. \\
+\bottomrule
+\end{tabular}
+\caption{Exact mapping between paper theorems and Lean~4 declarations in \texttt{BenFrohman/truth-gate-comparator} at commit \texttt{dc8e374c1731}.}
+\label{tab:tgc-map}
+\end{table}
+
+\section{Reproducibility and CI Verification}
+\label{sec:repro}
+
+\begin{itemize}
+  \item \textbf{Repository:} \url{https://github.com/BenFrohman/truth-gate-comparator}
+  \item \textbf{Commit SHA:} \texttt{dc8e374c1731ad0aa69778e50480491c3ff73ebd}
+  \item \textbf{Lean Toolchain:} Lean~4.26.0 (zero external dependencies; \texttt{lean/lake-manifest.json} has \texttt{"packages": []})
+  \item \textbf{Official CI Run:} \href{https://github.com/BenFrohman/truth-gate-comparator/actions/runs/52877961061}{\texttt{52877961061}} (\texttt{success}: Python 11/11 unit tests OK in 0.354s; Lean~4.26.0 \texttt{lake build}, axiom audit, and \texttt{sorry} sweep all green).
+\end{itemize}
+Rebuild commands from a clean clone:
+\begin{verbatim}
+git clone https://github.com/BenFrohman/truth-gate-comparator.git
+cd truth-gate-comparator
+python3 -m unittest discover -s tests -v
+(cd lean && lake build)
+\end{verbatim}
+Full verbatim Lean~4 source files and CI axiom-audit outputs are archived in the companion certificate PDF (\texttt{truth-gate-comparator-lean-certificate.pdf}).
+
+\section{Prior Work and Precedence}
+\label{sec:prior}
+
+This work extends the author's Zenodo software archive for \texttt{truth-gate-comparator} (Concept DOI \href{https://doi.org/10.5281/zenodo.25729690}{10.5281/zenodo.25729690}, v1 software record \href{https://doi.org/10.5281/zenodo.25818278}{10.5281/zenodo.25818278}) and builds directly on the Truth Gate and adversarial Lean~4 auditing line of work~\cite{frohman2026truthgate,frohman2026bsd_audit,frohman2026dks}.
+
+\section{Limitations and Scope}
+\label{sec:limits}
+
+The Lean~4 model deliberately simplifies seven aspects of the Python CLI (documented verbatim in \texttt{lean/Semantics.lean}): (1) pre-tokenized inputs rather than raw string tokenization/stemming; (2) extraction restricted to numeric lines rather than assertion-verb heuristics; (3) at most one natural-number figure (\texttt{Option Nat}) per claim rather than sets of decimal numbers; (4) Boolean polarity passed as input rather than negation-word parity; (5) token-joined contradicted markers rather than raw registry strings; (6) pair-based annotation rather than HTML comment string concatenation; and (7) no formal semantics of the Python runtime itself.
+
+\section*{Acknowledgments}
+Grok AI helped with scaffolding, LaTeX formatting, and test tooling; it is not a co-author.
+
+\section*{License and Copyright}
+\copyright~2027 Benjamin Stanley Frohman. This paper is licensed under CC BY 4.0. The repository \texttt{BenFrohman/truth-gate-comparator} is licensed under Apache-2.0.
+
+\begin{thebibliography}{6}
+
+\bibitem{frohman2026tgc_sw}
+B.~S.~Frohman, \textquotedblleft Local Truth Gate Comparator (Software Archive),\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.25818278}{doi:10.5281/zenodo.25818278} (Concept DOI: \href{https://doi.org/10.5281/zenodo.25729690}{10.5281/zenodo.25729690}).
+
+\bibitem{frohman2026truthgate}
+B.~S.~Frohman, \textquotedblleft Lean Truth Gate: Non-Vacuous Semantics Locking for Formalized Mathematical Claims,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.23867098}{doi:10.5281/zenodo.23867098}.
+
+\bibitem{frohman2026bsd_audit}
+B.~S.~Frohman, \textquotedblleft Adversarial Lean~4 Semantic Audit of OpenAI's Christmas Day 2026 Birch and Swinnerton-Dyer Proof,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.25686806}{doi:10.5281/zenodo.25686806}.
+
+\bibitem{frohman2026dks}
+B.~S.~Frohman, \textquotedblleft The Double Kerr--Schild Ansatz over an Arbitrary Field: A Kernel-Certified Lean~4 Formalization of Double-Null Preservation, the Exactly Linear Inverse, and $\det g = \det \eta$,\textquotedblright\ Zenodo, 2026, \href{https://doi.org/10.5281/zenodo.25865461}{doi:10.5281/zenodo.25865461}.
+
+\bibitem{demoura2021lean4}
+L.~de~Moura and S.~Ullrich, \textquotedblleft The Lean~4 Theorem Prover and Programming Language,\textquotedblright\ in \emph{Automated Deduction -- CADE 28}, LNCS 12699, Springer, 2021, pp.~625--635.
+
+\bibitem{jaccard1901}
+P.~Jaccard, \textquotedblleft \'{E}tude comparative de la distribution florale dans une portion des Alpes et des Jura,\textquotedblright\ \emph{Bulletin de la Soci\'{e}t\'{e} Vaudoise des Sciences Naturelles} \textbf{37} (1901), 547--579.
+
+\end{thebibliography}
+
+\end{document}
